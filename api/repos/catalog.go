@@ -67,3 +67,15 @@ func (c Catalog) Products(ctx context.Context, query string) ([]models.Product, 
 	}
 	return products, nil
 }
+
+func (c Catalog) OfferHistory(ctx context.Context, product models.Product) ([]models.Offer, error) {
+	var offers []models.Offer
+	err := c.DB.WithContext(ctx).Raw(`
+ SELECT o.external_id AS id, o.payload->>'supplier_inn' AS supplier_inn,
+ o.payload->>'price_kind' AS price_kind,
+ (o.payload->>'price_rub_per_kg')::double precision AS price_rub_per_kg,
+ coalesce(o.payload->>'terms','') AS terms, o.source_url,o.observed_at
+ `+successful+` 'offer' AND o.payload->>'product_name' = ? AND (o.payload->>'pack_kg')::integer = ?
+ ORDER BY o.observed_at,o.id`, product.Name, product.PackKG).Scan(&offers).Error
+	return offers, err
+}

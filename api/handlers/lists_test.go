@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"goulash/api/services"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -92,6 +93,34 @@ func TestSavedListComparison(t *testing.T) {
 	}
 	call(http.MethodGet, itemPath+"/offers", "", http.StatusOK, &result)
 	assertStatus(result.Offers, "green-m-flour-50-from", "eligible")
+	for _, sample := range []struct {
+		status string
+		price  int
+		day    string
+	}{{"succeeded", 28, "2026-12-02"}, {"succeeded", 32, "2026-12-03"}, {"failed", 40, "2026-12-04"}} {
+		err := tx.Exec(`WITH run AS (
+			INSERT INTO ingestion.collection_runs (source_id, started_at, finished_at, status)
+			SELECT id, now(), now(), ? FROM ingestion.sources WHERE code = 'catalog-csv'
+			RETURNING id
+		)
+		INSERT INTO ingestion.observations (collection_run_id, kind, external_id, source_url, observed_at, payload)
+		SELECT run.id, o.kind, o.external_id, o.source_url, ?::timestamptz,
+		       jsonb_set(o.payload, '{price_rub_per_kg}', to_jsonb(?::integer))
+		FROM run CROSS JOIN (
+			SELECT * FROM ingestion.observations WHERE external_id = 'green-m-flour-50-from'
+			ORDER BY observed_at, id LIMIT 1
+		) o`, sample.status, sample.day+"T00:00:00Z", sample.price).Error
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	var updates []services.Update
+	call(http.MethodGet, listPath+"/updates?since=2026-12-01T00:00:00Z", "", http.StatusOK, &updates)
+	if len(updates) != 1 || updates[0].Type != "price_changed" || updates[0].ItemID != item.ID ||
+		updates[0].PreviousPriceRubPerKG == nil || *updates[0].PreviousPriceRubPerKG != 28 ||
+		updates[0].Offer.PriceRubPerKG == nil || *updates[0].Offer.PriceRubPerKG != 32 {
+		t.Fatalf("unexpected updates: %+v", updates)
+	}
 	call(http.MethodDelete, itemPath, "", http.StatusNoContent, nil)
 	call(http.MethodGet, itemPath+"/offers", "", http.StatusNotFound, nil)
 }

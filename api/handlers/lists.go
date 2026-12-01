@@ -6,8 +6,10 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"gorm.io/gorm"
 	"goulash/api/models"
@@ -23,6 +25,7 @@ func NewAPI(repo repos.Catalog) http.Handler {
 	mux.HandleFunc("GET /lists", h.all)
 	mux.HandleFunc("POST /lists", h.save)
 	mux.HandleFunc("GET /lists/{list}", h.one)
+	mux.HandleFunc("GET /lists/{list}/updates", h.updates)
 	mux.HandleFunc("PUT /lists/{list}", h.save)
 	mux.HandleFunc("POST /lists/{list}/items", h.saveItem)
 	mux.HandleFunc("DELETE /lists/{list}/items/{item}", h.deleteItem)
@@ -210,4 +213,40 @@ func fail(w http.ResponseWriter, err error) bool {
 		http.Error(w, "lists unavailable", 500)
 	}
 	return true
+}
+
+func (h lists) updates(w http.ResponseWriter, r *http.Request) {
+	since, err := time.Parse(time.RFC3339Nano, r.URL.Query().Get("since"))
+	if err != nil {
+		http.Error(w, "since must be an RFC3339 timestamp", 400)
+		return
+	}
+	list, err := h.repo.List(r.Context(), id(r, "list"))
+	if fail(w, err) {
+		return
+	}
+	result := []services.Update{}
+	if len(list.Items) > 0 {
+		products, err := h.repo.Products(r.Context(), "")
+		if fail(w, err) {
+			return
+		}
+		byID := make(map[string]models.Product, len(products))
+		for _, product := range products {
+			byID[product.ID] = product
+		}
+		for _, item := range list.Items {
+			product, ok := byID[item.ProductID]
+			if !ok {
+				continue
+			}
+			history, err := h.repo.OfferHistory(r.Context(), product)
+			if fail(w, err) {
+				return
+			}
+			result = append(result, services.Updates(list.Criteria, item, history, since)...)
+		}
+	}
+	sort.SliceStable(result, func(i, j int) bool { return result[i].Offer.ObservedAt.After(result[j].Offer.ObservedAt) })
+	reply(w, 200, result)
 }
