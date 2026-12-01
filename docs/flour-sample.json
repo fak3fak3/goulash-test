@@ -1,0 +1,69 @@
+{
+  "observed_on": "2026-12-01",
+  "category": "Мука пшеничная высшего сорта",
+  "suppliers": [
+    {
+      "inn": "7116012600",
+      "name": "ЗАО «Новомосковский мелькомбинат»",
+      "ogrn": null,
+      "supplier_source_url": "https://www.nmkhp.ru/contacts/",
+      "phone": "+74876299840",
+      "email": "info@nmkhp.ru",
+      "rsmp_match": null
+    },
+    {
+      "inn": "7743328757",
+      "name": "ООО «Зелёная Мельница»",
+      "ogrn": "1207700020824",
+      "supplier_source_url": "https://green-m.ru/",
+      "phone": "+79855094777",
+      "email": "info@green-m.ru",
+      "rsmp_match": null
+    },
+    {
+      "inn": "5040009908",
+      "name": "АО «Раменский комбинат хлебопродуктов»",
+      "ogrn": "1025005117675",
+      "supplier_source_url": "https://ramkhp.ru/shop/na-sajt/dlya-fiz-lits/muka-1j-potok-gost-mesh-51/",
+      "phone": "+74952231814",
+      "email": "post@ramkhp.ru",
+      "rsmp_match": null
+    }
+  ],
+  "offers": [
+    {
+      "external_id": "nmkhp-flour-50-under-5000",
+      "supplier_inn": "7116012600",
+      "source_url": "https://www.nmkhp.ru/upload/files/price.pdf#page=1",
+      "pack_kg": 50,
+      "price_rub": 1331,
+      "price_unit": "bag",
+      "price_rub_per_kg": 26.62,
+      "price_kind": "retail_tier",
+      "source_effective_on": "2026-09-04",
+      "max_order_kg_exclusive": 5000,
+      "standard": "ГОСТ 26574-2017"
+    },
+    {
+      "external_id": "green-m-flour-50-from",
+      "supplier_inn": "7743328757",
+      "source_url": "https://green-m.ru/",
+      "pack_kg": 50,
+      "price_rub": 28,
+      "price_unit": "kg",
+      "price_rub_per_kg": 28,
+      "price_kind": "from"
+    },
+    {
+      "external_id": "ramkhp-flour-50-retail",
+      "supplier_inn": "5040009908",
+      "source_url": "https://ramkhp.ru/shop/na-sajt/dlya-fiz-lits/muka-1j-potok-gost-mesh-51/",
+      "pack_kg": 50,
+      "price_rub": 1590,
+      "price_unit": "bag",
+      "price_rub_per_kg": 31.8,
+      "price_kind": "retail",
+      "standard": "ГОСТ 26574-2017"
+    }
+  ]
+}
