@@ -10,6 +10,7 @@ import { $error, $offers, $pending, $suppliers, opened } from './catalog'
 import type { Supplier } from './catalog'
 import Lists from './SavedLists'
 import { emptySelection, useSupplierFilters } from './supplierFilters'
+import { emptyProductSelection, filterOffers } from './productFilters'
 import './App.css'
 
 type OfferRow = ReturnType<typeof $offers.getState>[number] & { supplier: string }
@@ -72,6 +73,14 @@ export default function App() {
   useEffect(() => { load() }, [load])
   const names = new Map(suppliers.map(supplier => [supplier.inn, supplier.name]))
   const rows = offers.map(offer => ({ ...offer, supplier: names.get(offer.supplier_inn) || offer.supplier_inn }))
+  const [productSelection, setProductSelection] = useState(emptyProductSelection)
+  const productResults = filterOffers(rows, query, productSelection)
+  const supplierOptions = productResults.suppliers.some(option => option.inn === productSelection.supplier) || !productSelection.supplier
+    ? productResults.suppliers
+    : [...productResults.suppliers, { inn: productSelection.supplier, name: names.get(productSelection.supplier) ?? productSelection.supplier }]
+  const packOptions = !productSelection.pack || productResults.packs.includes(productSelection.pack)
+    ? productResults.packs
+    : [...productResults.packs, productSelection.pack]
   const isSuppliers = tab === 'suppliers'
   const [selection, setSelection] = useState(emptySelection)
   const filters = useSupplierFilters(isSuppliers, query, selection, setSelection)
@@ -92,7 +101,7 @@ export default function App() {
     </aside>
     <main>{isLists ? <Lists /> : <>
       <header><h1>{isSuppliers ? 'Поставщики' : 'Товары'}</h1>
-        {!pagePending && !pageError && <span className="count">{isSuppliers ? `Найдено поставщиков: ${filteredSuppliers.length}` : `Предложений: ${rows.length}`}</span>}
+        {!pagePending && !pageError && <span className="count">{isSuppliers ? `Найдено поставщиков: ${filteredSuppliers.length}` : `Предложений: ${productResults.rows.length}`}</span>}
       </header>
       <div className="toolbar"><Input type="search" aria-label="Поиск по каталогу" placeholder={isSuppliers ? 'Название или ИНН' : 'Товар или поставщик'} value={query} onChange={event => setQuery(event.target.value)} /></div>
       {isSuppliers && filters.result && <div className="supplier-filters" aria-label="Фильтры поставщиков">
@@ -110,9 +119,20 @@ export default function App() {
         </select></label>
         <Button variant="outline" onClick={() => setSelection(emptySelection)}>Сбросить фильтры</Button>
       </div>}
+      {!isSuppliers && !pagePending && !pageError && <div className="supplier-filters" aria-label="Фильтры товаров">
+        <label>Поставщик<select value={productSelection.supplier} onChange={event => setProductSelection({ ...productSelection, supplier: event.target.value })}>
+          <option value="">Все поставщики</option>
+          {supplierOptions.map(option => <option key={option.inn} value={option.inn}>{option.name}</option>)}
+        </select></label>
+        <label>Фасовка<select value={productSelection.pack} onChange={event => setProductSelection({ ...productSelection, pack: Number(event.target.value) })}>
+          <option value={0}>Любая</option>
+          {packOptions.map(pack => <option key={pack} value={pack}>{pack} кг</option>)}
+        </select></label>
+        <Button variant="outline" onClick={() => setProductSelection(emptyProductSelection)}>Сбросить фильтры</Button>
+      </div>}
       {pagePending ? <p role="status">Загружаем каталог…</p> : pageError ? <div role="alert" className="problem"><p>Не удалось загрузить каталог.</p><Button onClick={() => isSuppliers ? filters.retry() : load()}>Повторить</Button></div> :
         isSuppliers ? <CatalogTable key="suppliers" rows={filteredSuppliers} columns={supplierColumns} query="" /> :
-          <CatalogTable key="products" rows={rows} columns={offerColumns} query={query} />}
+          <CatalogTable key="products" rows={productResults.rows} columns={offerColumns} query="" />}
     </>}</main>
   </div>
 }
