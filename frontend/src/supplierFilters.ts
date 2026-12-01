@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { Supplier } from './catalog'
 
-export type Selection = { product: string; pack_kg: number; delivery: string }
-export const emptySelection: Selection = { product: '', pack_kg: 0, delivery: '' }
+export type Selection = { product: string[]; pack_kg: number[]; delivery: string[] }
+export const emptySelection: Selection = { product: [], pack_kg: [], delivery: [] }
 
 type Result = {
   suppliers: Supplier[]
@@ -18,8 +18,10 @@ export function useSupplierFilters(active: boolean, query: string, selected: Sel
   useEffect(() => {
     if (!active) return
     const controller = new AbortController()
-    const params = new URLSearchParams({ q: query, product: selected.product, delivery: selected.delivery })
-    if (selected.pack_kg) params.set('pack_kg', String(selected.pack_kg))
+    const params = new URLSearchParams({ q: query, multi: '1' })
+    for (const product of selected.product) params.append('product', product)
+    for (const status of selected.delivery) params.append('delivery', status)
+    for (const pack of selected.pack_kg) params.append('pack_kg', String(pack))
     setPending(true)
     setError(false)
     void fetch(`/api/suppliers/filter?${params}`, { signal: controller.signal })
@@ -30,7 +32,7 @@ export function useSupplierFilters(active: boolean, query: string, selected: Sel
       .then(data => {
         if (controller.signal.aborted) return
         setResult(data)
-        if (data.selected.pack_kg !== selected.pack_kg) setSelected(data.selected)
+        if (data.selected.pack_kg.length !== selected.pack_kg.length) setSelected(data.selected)
       })
       .catch(() => { if (!controller.signal.aborted) setError(true) })
       .finally(() => { if (!controller.signal.aborted) setPending(false) })

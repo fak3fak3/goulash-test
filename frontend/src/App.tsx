@@ -11,6 +11,7 @@ import type { Supplier } from './catalog'
 import Lists from './SavedLists'
 import { emptySelection, useSupplierFilters } from './supplierFilters'
 import { emptyProductSelection, filterOffers } from './productFilters'
+import { FilterCombobox } from './FilterCombobox'
 import './App.css'
 
 type OfferRow = ReturnType<typeof $offers.getState>[number] & { supplier: string }
@@ -75,16 +76,10 @@ export default function App() {
   const rows = offers.map(offer => ({ ...offer, supplier: names.get(offer.supplier_inn) || offer.supplier_inn }))
   const [productSelection, setProductSelection] = useState(emptyProductSelection)
   const productResults = filterOffers(rows, query, productSelection)
-  const supplierOptions = productResults.suppliers.some(option => option.inn === productSelection.supplier) || !productSelection.supplier
-    ? productResults.suppliers
-    : [...productResults.suppliers, { inn: productSelection.supplier, name: names.get(productSelection.supplier) ?? productSelection.supplier }]
-  const packOptions = !productSelection.pack || productResults.packs.includes(productSelection.pack)
-    ? productResults.packs
-    : [...productResults.packs, productSelection.pack]
   const isSuppliers = tab === 'suppliers'
   const [selection, setSelection] = useState(emptySelection)
   const filters = useSupplierFilters(isSuppliers, query, selection, setSelection)
-  const visibleSelection = filters.result?.selected ?? selection
+  const visibleSelection = selection
   const filteredSuppliers = filters.result?.suppliers ?? []
   const pagePending = isSuppliers ? filters.pending : pending
   const pageError = isSuppliers ? filters.error : error
@@ -105,29 +100,14 @@ export default function App() {
       </header>
       <div className="toolbar"><Input type="search" aria-label="Поиск по каталогу" placeholder={isSuppliers ? 'Название или ИНН' : 'Товар или поставщик'} value={query} onChange={event => setQuery(event.target.value)} /></div>
       {isSuppliers && filters.result && <div className="supplier-filters" aria-label="Фильтры поставщиков">
-        <label>Товар<select value={visibleSelection.product} onChange={event => setSelection({ ...visibleSelection, product: event.target.value })}>
-          <option value="">Все товары</option>
-          {[...new Set([...filters.result.facets.product, visibleSelection.product].filter(Boolean))].map(product => <option key={product} value={product}>{product}</option>)}
-        </select></label>
-        <label>Фасовка<select value={visibleSelection.pack_kg} onChange={event => setSelection({ ...visibleSelection, pack_kg: Number(event.target.value) })}>
-          <option value={0}>Любая</option>
-          {[...new Set([...filters.result.facets.pack_kg, visibleSelection.pack_kg].filter(Boolean))].map(pack => <option key={pack} value={pack}>{pack} кг</option>)}
-        </select></label>
-        <label>Доставка<select value={visibleSelection.delivery} onChange={event => setSelection({ ...visibleSelection, delivery: event.target.value })}>
-          <option value="">Любая</option>
-          {[...new Set([...filters.result.facets.delivery, visibleSelection.delivery].filter(Boolean))].map(status => <option key={status} value={status}>{deliveries[status] ?? status}</option>)}
-        </select></label>
+        <FilterCombobox label="Товар" options={filters.result.facets.product} value={visibleSelection.product} onChange={product => setSelection({ ...visibleSelection, product })} />
+        <FilterCombobox label="Фасовка" options={filters.result.facets.pack_kg} value={visibleSelection.pack_kg} format={pack => `${pack} кг`} onChange={pack_kg => setSelection({ ...visibleSelection, pack_kg })} />
+        <FilterCombobox label="Доставка" options={filters.result.facets.delivery} value={visibleSelection.delivery} format={status => deliveries[status] ?? status} onChange={delivery => setSelection({ ...visibleSelection, delivery })} />
         <Button variant="outline" onClick={() => setSelection(emptySelection)}>Сбросить фильтры</Button>
       </div>}
       {!isSuppliers && !pagePending && !pageError && <div className="supplier-filters" aria-label="Фильтры товаров">
-        <label>Поставщик<select value={productSelection.supplier} onChange={event => setProductSelection({ ...productSelection, supplier: event.target.value })}>
-          <option value="">Все поставщики</option>
-          {supplierOptions.map(option => <option key={option.inn} value={option.inn}>{option.name}</option>)}
-        </select></label>
-        <label>Фасовка<select value={productSelection.pack} onChange={event => setProductSelection({ ...productSelection, pack: Number(event.target.value) })}>
-          <option value={0}>Любая</option>
-          {packOptions.map(pack => <option key={pack} value={pack}>{pack} кг</option>)}
-        </select></label>
+        <FilterCombobox label="Поставщик" options={productResults.suppliers.map(option => option.inn)} value={productSelection.supplier} format={inn => names.get(inn) ?? inn} onChange={supplier => setProductSelection({ ...productSelection, supplier })} />
+        <FilterCombobox label="Фасовка" options={productResults.packs} value={productSelection.pack} format={pack => `${pack} кг`} onChange={pack => setProductSelection({ ...productSelection, pack })} />
         <Button variant="outline" onClick={() => setProductSelection(emptyProductSelection)}>Сбросить фильтры</Button>
       </div>}
       {pagePending ? <p role="status">Загружаем каталог…</p> : pageError ? <div role="alert" className="problem"><p>Не удалось загрузить каталог.</p><Button onClick={() => isSuppliers ? filters.retry() : load()}>Повторить</Button></div> :

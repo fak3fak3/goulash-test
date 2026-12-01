@@ -59,3 +59,20 @@ func TestSupplierFacetsUseTheSameOffer(t *testing.T) {
 		}
 	}
 }
+
+func TestSupplierFacetsAcceptMultipleSelections(t *testing.T) {
+	response := httptest.NewRecorder()
+	NewCatalog(filterCatalog{}).ServeHTTP(response, httptest.NewRequest("GET", "/suppliers/filter?multi=1&product=Мука&pack_kg=25&pack_kg=50&delivery=confirmed&delivery=on_request", nil))
+	var result struct {
+		Suppliers []models.Supplier
+		Selected  struct {
+			Packs []int `json:"pack_kg"`
+		}
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Suppliers) != 2 || !slices.Equal(result.Selected.Packs, []int{25, 50}) {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+}

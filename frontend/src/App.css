@@ -60,3 +60,5 @@ select { padding: 6px 10px; border: 1px solid #dfe4db; border-radius: 6px; backg
 
 .supplier-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 16px; }
 .supplier-filters label { display: grid; gap: 5px; max-width: 100%; font-size: 13px; }
+.filter-combobox { display: grid; gap: 5px; width: min(250px, 100%); min-width: 0; }
+.filter-combobox [data-slot="combobox-chips"] { background: white; }
