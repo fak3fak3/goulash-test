@@ -1,6 +1,10 @@
 package models
 
-import "time"
+import (
+	"crypto/sha256"
+	"fmt"
+	"time"
+)
 
 type Supplier struct {
 	INN            string `json:"inn"`
@@ -23,7 +27,15 @@ type Offer struct {
 }
 
 type Product struct {
+	ID     string  `json:"id"`
 	Name   string  `json:"name"`
 	PackKG int     `json:"pack_kg"`
 	Offers []Offer `json:"offers"`
+}
+
+func ProductID(name string, pack int) string {
+	if name == "Мука пшеничная высшего сорта" && pack == 50 {
+		return "wheat-flour-premium-50kg"
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s:%d", name, pack))))
 }

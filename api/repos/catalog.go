@@ -60,7 +60,7 @@ func (c Catalog) Products(ctx context.Context, query string) ([]models.Product, 
 	for _, item := range rows {
 		last := len(products) - 1
 		if last < 0 || products[last].Name != item.Name || products[last].PackKG != item.PackKG {
-			products = append(products, models.Product{Name: item.Name, PackKG: item.PackKG})
+			products = append(products, models.Product{ID: models.ProductID(item.Name, item.PackKG), Name: item.Name, PackKG: item.PackKG})
 			last++
 		}
 		products[last].Offers = append(products[last].Offers, item.Offer)

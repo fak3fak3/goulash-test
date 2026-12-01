@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net/http"
@@ -31,7 +32,11 @@ func run() error {
 		return err
 	}
 	defer pool.Close()
-	server := &http.Server{Addr: address, Handler: handlers.NewCatalog(repos.Catalog{DB: database}), ReadHeaderTimeout: 5 * time.Second}
+	repo := repos.Catalog{DB: database}
+	if err := repo.MigrateLists(context.Background()); err != nil {
+		return err
+	}
+	server := &http.Server{Addr: address, Handler: handlers.NewAPI(repo), ReadHeaderTimeout: 5 * time.Second}
 	log.Printf("catalog API listening on %s", address)
 	return server.ListenAndServe()
 }
