@@ -1,0 +1,92 @@
+import { useEffect, useState } from 'react'
+import { useUnit } from 'effector-react'
+import { flexRender, getCoreRowModel, getFilteredRowModel, getSortedRowModel, useReactTable } from '@tanstack/react-table'
+import type { ColumnDef } from '@tanstack/react-table'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { $error, $offers, $pending, $suppliers, opened } from './catalog'
+import type { Supplier } from './catalog'
+import './App.css'
+
+type OfferRow = ReturnType<typeof $offers.getState>[number] & { supplier: string }
+const priceTerms: Record<string, string> = { from: 'Стартовая цена', exw: 'Со склада поставщика', retail: 'Розничная цена' }
+const rub = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 })
+
+const supplierColumns: ColumnDef<Supplier>[] = [
+  { accessorKey: 'name', header: 'Поставщик', cell: ({ row }) => <strong>{row.original.name}</strong> },
+  { accessorKey: 'inn', header: 'ИНН' },
+  { accessorKey: 'delivery_terms', header: 'Доставка', cell: ({ row }) => row.original.delivery_terms || 'Уточнить' },
+  { accessorKey: 'email', header: 'Контакт', cell: ({ row }) => row.original.email ? <a href={`mailto:${row.original.email}`}>{row.original.email}</a> : row.original.phone || '—' },
+  { id: 'source', header: 'Источник', cell: ({ row }) => <Source href={row.original.source_url} /> },
+]
+
+const offerColumns: ColumnDef<OfferRow>[] = [
+  { accessorKey: 'name', header: 'Позиция', cell: ({ row }) => <strong>{row.original.name}</strong> },
+  { accessorKey: 'supplier', header: 'Поставщик' },
+  { accessorKey: 'pack_kg', header: 'Фасовка', cell: ({ row }) => `${row.original.pack_kg} кг` },
+  { accessorKey: 'price_rub_per_kg', header: 'Цена за кг', cell: ({ row }) => {
+    const { price_kind, price_rub_per_kg } = row.original
+    return <Badge variant="secondary">{price_rub_per_kg == null ? 'По запросу' : `${price_kind === 'from' ? 'от ' : ''}${rub.format(price_rub_per_kg)} ₽`}</Badge>
+  } },
+  { accessorKey: 'terms', header: 'Условия', cell: ({ row }) => row.original.terms || (priceTerms[row.original.price_kind] ?? 'Уточнить') },
+  { id: 'source', header: 'Источник', cell: ({ row }) => <Source href={row.original.source_url} /> },
+]
+
+function Source({ href }: { href: string }) {
+  return <a className="source" href={href} target="_blank" rel="noreferrer">Открыть ↗</a>
+}
+
+function CatalogTable<T>({ rows, columns, query }: { rows: T[]; columns: ColumnDef<T>[]; query: string }) {
+  const table = useReactTable({
+    data: rows, columns,
+    state: { globalFilter: query },
+    getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+  })
+  return <div className="table-frame"><Table>
+    <TableHeader>{table.getHeaderGroups().map(group => <TableRow key={group.id}>{group.headers.map(header => {
+      const sort = header.column.getIsSorted()
+      return <TableHead key={header.id} aria-sort={sort === 'asc' ? 'ascending' : sort === 'desc' ? 'descending' : 'none'}>
+        {header.column.getCanSort() ? <button className="sort" type="button" onClick={header.column.getToggleSortingHandler()}>
+          {flexRender(header.column.columnDef.header, header.getContext())} <span aria-hidden="true">{sort === 'asc' ? '↑' : sort === 'desc' ? '↓' : '↕'}</span>
+        </button> : flexRender(header.column.columnDef.header, header.getContext())}
+      </TableHead>
+    })}</TableRow>)}</TableHeader>
+    <TableBody>{table.getRowModel().rows.length ? table.getRowModel().rows.map(row =>
+      <TableRow key={row.id}>{row.getVisibleCells().map(cell =>
+        <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>,
+      )}</TableRow>,
+    ) : <TableRow><TableCell colSpan={columns.length}>Ничего не найдено</TableCell></TableRow>}</TableBody>
+  </Table></div>
+}
+
+export default function App() {
+  const { suppliers, offers, pending, error, load } = useUnit({ suppliers: $suppliers, offers: $offers, pending: $pending, error: $error, load: opened })
+  const [tab, setTab] = useState<'suppliers' | 'products'>('suppliers')
+  const [query, setQuery] = useState('')
+  useEffect(() => { load() }, [load])
+  const names = new Map(suppliers.map(supplier => [supplier.inn, supplier.name]))
+  const rows = offers.map(offer => ({ ...offer, supplier: names.get(offer.supplier_inn) || offer.supplier_inn }))
+  const isSuppliers = tab === 'suppliers'
+
+  return <div className="workspace">
+    <aside><div className="brand"><span>G</span> Goulash</div>
+      <nav aria-label="Каталог">
+        <button aria-current={isSuppliers ? 'page' : undefined} onClick={() => { setTab('suppliers'); setQuery('') }}>Поставщики</button>
+        <button aria-current={!isSuppliers ? 'page' : undefined} onClick={() => { setTab('products'); setQuery('') }}>Товары</button>
+      </nav>
+    </aside>
+    <main>
+      <header><h1>{isSuppliers ? 'Поставщики' : 'Товары'}</h1>
+        {!pending && !error && <span className="count">{isSuppliers ? `Найдено поставщиков: ${suppliers.length}` : `Предложений: ${rows.length}`}</span>}
+      </header>
+      <div className="toolbar"><Input type="search" aria-label="Поиск по каталогу" placeholder={isSuppliers ? 'Название или ИНН' : 'Товар или поставщик'} value={query} onChange={event => setQuery(event.target.value)} /></div>
+      {pending ? <p role="status">Загружаем каталог…</p> : error ? <div role="alert" className="problem"><p>Не удалось загрузить каталог.</p><Button onClick={() => load()}>Повторить</Button></div> :
+        isSuppliers ? <CatalogTable key="suppliers" rows={suppliers} columns={supplierColumns} query={query} /> :
+          <CatalogTable key="products" rows={rows} columns={offerColumns} query={query} />}
+    </main>
+  </div>
+}
