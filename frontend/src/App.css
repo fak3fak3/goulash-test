@@ -4,8 +4,8 @@ aside { padding: 28px 16px; background: #17241d; color: #f0f3e8; }
 .brand { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 720; margin: 0 8px 36px; }
 .brand span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; background: #e2f095; color: #20341d; }
 nav { display: grid; gap: 5px; }
-nav button { text-align: left; padding: 11px 14px; border-radius: 8px; cursor: pointer; color: #c4cfbf; }
-nav button:hover, nav button[aria-current] { background: #304337; color: #f1f7e9; }
+nav a { text-align: left; padding: 11px 14px; border-radius: 8px; cursor: pointer; color: #c4cfbf; }
+nav a:hover, nav a[aria-current] { background: #304337; color: #f1f7e9; }
 main { padding: clamp(20px, 4vw, 56px); }
 header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px 24px; }
 h1 { margin: 0; font-size: clamp(28px, 4vw, 44px); font-weight: 760; letter-spacing: -.05em; }
@@ -66,3 +66,16 @@ select { padding: 6px 10px; border: 1px solid #dfe4db; border-radius: 6px; backg
 .filter-combobox-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .filter-combobox [data-slot="combobox-chip-remove"] { flex-shrink: 0; }
 .supplier-filters > button { margin-top: calc(1.5em + 5px); font-size: 13px; }
+
+.home-section { display: grid; gap: 10px; margin: 28px 0; max-width: 880px; }
+.home-section h2 { font-size: 19px; font-weight: 680; }
+.home-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; width: 100%; text-align: left; background: white; border: 1px solid #dfe4db; border-radius: 9px; }
+button.home-row { cursor: pointer; }
+.update-badge { border-radius: 999px; padding: 4px 10px; background: #e2f095; color: #20341d; font-size: 13px; font-weight: 650; }
+button.update-badge { cursor: pointer; }
+.list-panel-body, .list-panel-tabs { padding: 0 16px 16px; min-width: 0; }
+.panel-back { align-self: flex-start; margin: 0 16px 12px; }
+
+@media (max-width: 720px) {
+  .workspace > aside > nav { flex-wrap: wrap; }
+}

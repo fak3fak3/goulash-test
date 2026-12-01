@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"goulash/scraper/external/greenmill"
 	"goulash/scraper/models"
 	"goulash/scraper/services/collector"
+	"goulash/scraper/services/partnerpipeline"
 )
 
 func main() {
@@ -52,6 +54,32 @@ func run(ctx context.Context) error {
 	}
 
 	client := &http.Client{Timeout: 15 * time.Second}
+	var workers sync.WaitGroup
+	if endpoint := os.Getenv("OLLAMA_URL"); endpoint != "" {
+		model := os.Getenv("OLLAMA_MODEL")
+		if model == "" {
+			model = "qwen3.5:2b-q4_K_M"
+		}
+		if err := partnerpipeline.Migrate(ctx, database); err != nil {
+			return err
+		}
+		workers.Go(func() {
+			collector.Schedule(ctx, interval, func(ctx context.Context) {
+				if err := partnerpipeline.Collect(ctx, database, client, 3); err != nil && ctx.Err() == nil {
+					log.Printf("AboutPartner collection: %v", err)
+				}
+			})
+		})
+		workers.Go(func() {
+			ollamaClient := &http.Client{Timeout: 90 * time.Second}
+			collector.Schedule(ctx, 30*time.Second, func(ctx context.Context) {
+				if err := partnerpipeline.Process(ctx, database, ollamaClient, endpoint, model); err != nil && ctx.Err() == nil {
+					log.Printf("AboutPartner extraction: %v", err)
+				}
+			})
+		})
+	}
+	defer workers.Wait()
 	collector.Schedule(ctx, interval, func(ctx context.Context) {
 		err := collector.Collect(ctx, database, "greenmill", func(ctx context.Context) ([]models.Observation, error) {
 			catalog, err := greenmill.Fetch(ctx, client, greenmill.URL)

@@ -6,6 +6,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { $products } from './catalog'
 import { $comparison, $lists, $listsBusy, $listsError, closeComparison, compare, deleteItem, listsOpened, saveItem, saveList } from './lists'
 import ListUpdates from './ListUpdates'
+import { FollowButton, TrackedSuppliers } from './SupplierFollow'
+import { $updates, refreshUpdates } from './updates'
+import { readSince, sortLists } from './homeLists'
 import type { Criteria, Item, SavedList } from './lists'
 
 const defaults: Criteria = { city: 'Москва', allow_pickup: false, allow_unconfirmed: true, require_documents: false }
@@ -34,25 +37,70 @@ export default function Lists() {
     lists: $lists, products: $products, busy: $listsBusy, error: $listsError, load: listsOpened,
     save: saveList, savePosition: saveItem, remove: deleteItem, open: compare, close: closeComparison, panel: $comparison,
   })
+  const { updates, refresh } = useUnit({ updates: $updates, refresh: refreshUpdates })
+  useEffect(() => {
+    for (const list of lists) refresh({ listID: list.id, since: readSince(list.id) })
+  }, [lists, refresh])
+  const counts = Object.fromEntries(lists.map(list => [list.id, updates[list.id]?.data.length ?? 0]))
+  const [section, setSection] = useState<'positions' | 'updates' | 'settings'>('positions')
   const [selectedID, setSelectedID] = useState<number>()
   const [draft, setDraft] = useState<{ id?: number; name: string; criteria: Criteria }>()
   const [position, setPosition] = useState<Omit<Item, 'id'> & { id?: number }>()
   const [submitError, setSubmitError] = useState('')
   useEffect(() => { load(); return () => close() }, [load, close])
-  const active = lists.find(list => list.id === selectedID) ?? lists[0]
+  const active = lists.find(list => list.id === selectedID)
   const panelItem = lists.find(list => list.id === panel.request?.listID)?.items?.find(item => item.id === panel.request?.itemID)
   const panelProduct = products.find(product => product.id === panelItem?.product_id)
   const selectedProduct = products.find(product => product.id === position?.product_id)
 
   function edit(list?: SavedList) {
     setSubmitError('')
+    setSection('settings')
+    if (!list) setSelectedID(undefined)
     setDraft(list ? { id: list.id, name: list.name, criteria: list.criteria } : { name: '', criteria: defaults })
   }
 
+  function select(id: number, tab: 'positions' | 'updates') {
+    setSelectedID(id)
+    setSection(tab)
+    setDraft(undefined)
+    setPosition(undefined)
+    setSubmitError('')
+  }
+
   return <>
-    <header><h1>Мои списки</h1><Button onClick={() => edit()}>Новый список</Button></header>
+    <header><h1>Главная</h1><Button onClick={() => edit()}>Новый список</Button></header>
     {error && <p role="alert">Запрос не выполнен. <Button variant="outline" onClick={() => load()}>Повторить загрузку</Button></p>}
     {busy && <p role="status">Обновляем списки…</p>}
+    <section className="home-section" aria-label="Списки закупок">
+      <h2>Списки закупок</h2>
+      {!lists.length && !busy && <p className="count">Создайте первый список, чтобы сравнить предложения поставщиков.</p>}
+      {sortLists(lists, counts).map(list => <div className="home-row" key={list.id}>
+        <button className="item-open" onClick={() => select(list.id, 'positions')}><strong>{list.name}</strong>
+          <span>{list.criteria.city || 'Город не указан'} · {(list.items ?? []).length} поз.</span>
+        </button>
+        {!!counts[list.id] && <button className="update-badge" onClick={() => select(list.id, 'updates')}>{counts[list.id]} новых</button>}
+      </div>)}
+    </section>
+    <TrackedSuppliers />
+    <Sheet open={!!(selectedID || draft)} onOpenChange={value => {
+      if (!value) {
+        close()
+        setSelectedID(undefined)
+        setDraft(undefined)
+        setPosition(undefined)
+        setSubmitError('')
+      }
+    }}>
+      <SheetContent className="comparison-sheet">
+        <SheetHeader><SheetTitle>{panel.request ? panelProduct?.name ?? 'Сравнение предложений' : active?.name ?? 'Новый список'}</SheetTitle>
+        <SheetDescription>{panel.request ? `Потребность ${panelItem?.quantity_kg ?? '—'} кг` : active?.criteria.city || 'Параметры закупки'}</SheetDescription></SheetHeader>
+        {panel.request ? <Button className="panel-back" variant="outline" onClick={() => close()}>← К списку</Button> : active && <div className="list-panel-tabs list-actions">
+          <Button variant={section === 'positions' ? 'default' : 'outline'} onClick={() => { setSection('positions'); setDraft(undefined) }}>Позиции</Button>
+          <Button variant={section === 'updates' ? 'default' : 'outline'} onClick={() => { setSection('updates'); setDraft(undefined) }}>Обновления{counts[active.id] ? ` · ${counts[active.id]}` : ''}</Button>
+          <Button variant={section === 'settings' ? 'default' : 'outline'} onClick={() => edit(active)}>Настройки</Button>
+        </div>}
+        {!panel.request && <div className="list-panel-body">
     {submitError && <p role="alert">{submitError}</p>}
     {draft && <form className="list-form" onSubmit={async event => {
       event.preventDefault()
@@ -60,6 +108,7 @@ export default function Lists() {
         const { id, ...input } = draft
         const saved = await save({ id, input })
         setSelectedID(saved.id)
+        setSection('positions')
         setDraft(undefined)
         setPosition(undefined)
         setSubmitError('')
@@ -69,16 +118,9 @@ export default function Lists() {
     }}>
       <label>Название<Input required value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
       <CriteriaFields value={draft.criteria} change={criteria => setDraft({ ...draft, criteria })} />
-      <div className="list-actions"><Button type="submit" disabled={busy}>Сохранить</Button><Button type="button" variant="outline" onClick={() => setDraft(undefined)}>Отмена</Button></div>
+      <div className="list-actions"><Button type="submit" disabled={busy}>Сохранить</Button><Button type="button" variant="outline" onClick={() => { setDraft(undefined); setSection('positions') }}>Отмена</Button></div>
     </form>}
-    {!active && !busy && !draft && <p className="list-empty">Создайте список, чтобы сравнить предложения по нужным объёмам и условиям доставки.</p>}
-    {active && <section className="list-section" aria-label="Сохранённые позиции">
-      <div className="list-actions">
-        <label>Список<select value={active.id} onChange={event => { setSelectedID(Number(event.target.value)); setPosition(undefined) }}>
-          {lists.map(list => <option key={list.id} value={list.id}>{list.name}</option>)}
-        </select></label>
-        <Button variant="outline" onClick={() => edit(active)}>Критерии списка</Button>
-      </div>
+    {active && section === 'positions' && <section className="list-section" aria-label="Сохранённые позиции">
       <p className="count">{active.criteria.city || 'Город не указан'} · {(active.items ?? []).length} поз.</p>
       {(active.items ?? []).map(item => {
         const product = products.find(product => product.id === item.product_id)
@@ -112,19 +154,16 @@ export default function Lists() {
         <div className="list-actions"><Button type="submit" disabled={busy}>Сохранить позицию</Button><Button type="button" variant="outline" onClick={() => setPosition(undefined)}>Отмена</Button></div>
       </form>}
     </section>}
-    {active && <ListUpdates key={active.id} list={active} />}
-    <Sheet open={panel.request !== null} onOpenChange={value => { if (!value) close() }}>
-      <SheetContent className="comparison-sheet">
-        <SheetHeader><SheetTitle>{panelProduct?.name ?? 'Сравнение предложений'}</SheetTitle>
-          <SheetDescription>Потребность {panelItem?.quantity_kg ?? panel.data?.quantity_kg ?? '—'} кг</SheetDescription></SheetHeader>
+    {active && section === 'updates' && <ListUpdates key={active.id} list={active} />}
+        </div>}
         {panel.pending && <p role="status">Проверяем предложения…</p>}
         {panel.error && <p role="alert">Не удалось загрузить предложения. <Button onClick={() => { if (panel.request) open(panel.request) }}>Повторить</Button></p>}
-        {panel.data && <div className="comparison-body">
+        {panel.request && panel.data && <div className="comparison-body">
           {([['Подходящие предложения', panel.data.offers], ['Исключённые предложения', panel.data.excluded]] as const).map(([title, rows]) =>
             <section key={title}><h3>{title}</h3>
               {rows.length ? <div className="comparison-scroll"><table><thead><tr><th>Поставщик</th><th>Цена за кг</th><th>Условия</th><th>Контакт</th></tr></thead><tbody>
                 {rows.map(({ offer, supplier, match }) => <tr key={`${offer.supplier_inn}:${offer.id}`}>
-                  <td><strong>{supplier.name || offer.supplier_inn}</strong><br /><a href={offer.source_url} target="_blank" rel="noreferrer">Источник ↗</a></td>
+                  <td><strong>{supplier.name || offer.supplier_inn}</strong><br /><FollowButton inn={offer.supplier_inn} /><br /><a href={offer.source_url} target="_blank" rel="noreferrer">Источник ↗</a></td>
                   <td>{offer.price_rub_per_kg == null ? 'По запросу' : `${offer.price_kind === 'from' ? 'от ' : ''}${money.format(offer.price_rub_per_kg)} ₽`}</td>
                   <td>{match.reasons.map(reason => reasons[reason] ?? reason).join('. ')}{supplier.delivery_terms && <p>{supplier.delivery_terms}</p>}{offer.terms && <p>{offer.terms}</p>}</td>
                   <td>{supplier.email ? <a href={`mailto:${supplier.email}`}>{supplier.email}</a> : supplier.phone ? <a href={`tel:${supplier.phone}`}>{supplier.phone}</a> : '—'}</td>

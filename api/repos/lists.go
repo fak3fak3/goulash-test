@@ -12,7 +12,7 @@ func (c Catalog) MigrateLists(ctx context.Context) error {
 		if err := tx.Exec("CREATE SCHEMA IF NOT EXISTS app").Error; err != nil {
 			return err
 		}
-		return tx.AutoMigrate(&models.SavedList{}, &models.ListItem{})
+		return tx.AutoMigrate(&models.SavedList{}, &models.ListItem{}, &Follow{})
 	})
 }
 

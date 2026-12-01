@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
 import { useUnit } from 'effector-react'
 import { Button } from '@/components/ui/button'
 import { $products, $suppliers } from './catalog'
 import { compare } from './lists'
 import type { SavedList } from './lists'
 import { $updates, refreshUpdates } from './updates'
+import { readSince } from './homeLists'
 
 const formatPrice = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 })
 const formatDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'short' })
@@ -14,21 +14,14 @@ export default function ListUpdates({ list }: { list: SavedList }) {
     updates: $updates, refresh: refreshUpdates, open: compare, products: $products, suppliers: $suppliers,
   })
   const key = `goulash:list-updates:v1:${list.id}`
-  const [since, setSince] = useState(() => {
-    try {
-      const saved = localStorage.getItem(key)
-      if (saved && Number.isFinite(Date.parse(saved))) return saved
-    } catch { /* Updates are still available when browser storage is disabled. */ }
-    return new Date(Date.now() - 7 * 86400_000).toISOString()
-  })
   const state = updates[list.id]
-  useEffect(() => { refresh({ listID: list.id, since }) }, [list, since, refresh])
+  const since = readSince(list.id)
 
   function markRead() {
     if (!state?.data.length) return
     const latest = state.data[0].offer.observed_at
     try { localStorage.setItem(key, latest) } catch { /* Continue with the in-memory timestamp. */ }
-    setSince(latest)
+    refresh({ listID: list.id, since: latest })
   }
 
   return <section className="list-updates" aria-label="Обновления списка">

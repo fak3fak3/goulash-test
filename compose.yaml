@@ -33,6 +33,8 @@ services:
       target: scraper
     environment:
       SCRAPER_DATABASE_URL: *database-url
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:2b-q4_K_M}
       SCRAPER_INTERVAL: ${SCRAPER_INTERVAL:-24h}
     depends_on:
       seed:
@@ -47,6 +49,7 @@ services:
     build: ./api
     environment:
       API_DATABASE_URL: *database-url
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:2b-q4_K_M}
       API_ADDR: 0.0.0.0:8080
     depends_on:
       seed:

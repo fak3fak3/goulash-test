@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -22,6 +23,11 @@ type lists struct{ repo repos.Catalog }
 func NewAPI(repo repos.Catalog) http.Handler {
 	mux := http.NewServeMux()
 	h := lists{repo}
+	registerFollows(mux, repo)
+	model := extractionModel()
+	registerParsing(mux, func(ctx context.Context) (models.ParsingProgress, error) {
+		return repo.ParsingProgress(ctx, model)
+	})
 	mux.HandleFunc("GET /lists", h.all)
 	mux.HandleFunc("POST /lists", h.save)
 	mux.HandleFunc("GET /lists/{list}", h.one)

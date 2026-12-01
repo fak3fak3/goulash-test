@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { NavLink, Outlet } from 'react-router'
 import { useUnit } from 'effector-react'
 import { flexRender, getCoreRowModel, getFilteredRowModel, getSortedRowModel, useReactTable } from '@tanstack/react-table'
 import type { ColumnDef } from '@tanstack/react-table'
@@ -8,10 +9,11 @@ import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { $error, $offers, $pending, $suppliers, opened } from './catalog'
 import type { Supplier } from './catalog'
-import Lists from './SavedLists'
 import { emptySelection, useSupplierFilters } from './supplierFilters'
 import { emptyProductSelection, filterOffers } from './productFilters'
 import { FilterCombobox } from './FilterCombobox'
+import { FollowButton } from './SupplierFollow'
+import { loadFollows } from './follows'
 import './App.css'
 
 type OfferRow = ReturnType<typeof $offers.getState>[number] & { supplier: string }
@@ -24,6 +26,7 @@ const supplierColumns: ColumnDef<Supplier>[] = [
   { accessorKey: 'delivery_terms', header: 'Доставка', cell: ({ row }) => row.original.delivery_terms || 'Уточнить' },
   { accessorKey: 'email', header: 'Контакт', cell: ({ row }) => row.original.email ? <a href={`mailto:${row.original.email}`}>{row.original.email}</a> : row.original.phone || '—' },
   { id: 'source', header: 'Источник', cell: ({ row }) => <Source href={row.original.source_url} /> },
+  { id: 'follow', header: 'Отслеживание', cell: ({ row }) => <FollowButton inn={row.original.inn} /> },
 ]
 
 const offerColumns: ColumnDef<OfferRow>[] = [
@@ -67,16 +70,14 @@ function CatalogTable<T>({ rows, columns, query }: { rows: T[]; columns: ColumnD
   </Table></div>
 }
 
-export default function App() {
+export function CatalogScreen({ section }: { section: 'suppliers' | 'products' }) {
   const { suppliers, offers, pending, error, load } = useUnit({ suppliers: $suppliers, offers: $offers, pending: $pending, error: $error, load: opened })
-  const [tab, setTab] = useState<'suppliers' | 'products' | 'lists'>('suppliers')
   const [query, setQuery] = useState('')
-  useEffect(() => { load() }, [load])
   const names = new Map(suppliers.map(supplier => [supplier.inn, supplier.name]))
   const rows = offers.map(offer => ({ ...offer, supplier: names.get(offer.supplier_inn) || offer.supplier_inn }))
   const [productSelection, setProductSelection] = useState(emptyProductSelection)
   const productResults = filterOffers(rows, query, productSelection)
-  const isSuppliers = tab === 'suppliers'
+  const isSuppliers = section === 'suppliers'
   const [selection, setSelection] = useState(emptySelection)
   const filters = useSupplierFilters(isSuppliers, query, selection, setSelection)
   const visibleSelection = selection
@@ -84,17 +85,8 @@ export default function App() {
   const pagePending = isSuppliers ? filters.pending : pending
   const pageError = isSuppliers ? filters.error : error
   const deliveries: Record<string, string> = { confirmed: 'Условия опубликованы', on_request: 'По запросу', unverified: 'Не подтверждена' }
-  const isLists = tab === 'lists'
 
-  return <div className="workspace">
-    <aside><div className="brand"><span>G</span> Goulash</div>
-      <nav aria-label="Каталог">
-        <button aria-current={isSuppliers ? 'page' : undefined} onClick={() => { setTab('suppliers'); setQuery('') }}>Поставщики</button>
-        <button aria-current={tab === 'products' ? 'page' : undefined} onClick={() => { setTab('products'); setQuery('') }}>Товары</button>
-      <button aria-current={isLists ? 'page' : undefined} onClick={() => setTab('lists')}>Мои списки</button>
-      </nav>
-    </aside>
-    <main>{isLists ? <Lists /> : <>
+  return <>
       <header><h1>{isSuppliers ? 'Поставщики' : 'Товары'}</h1>
         {!pagePending && !pageError && <span className="count">{isSuppliers ? `Найдено поставщиков: ${filteredSuppliers.length}` : `Предложений: ${productResults.rows.length}`}</span>}
       </header>
@@ -113,6 +105,22 @@ export default function App() {
       {pagePending ? <p role="status">Загружаем каталог…</p> : pageError ? <div role="alert" className="problem"><p>Не удалось загрузить каталог.</p><Button onClick={() => isSuppliers ? filters.retry() : load()}>Повторить</Button></div> :
         isSuppliers ? <CatalogTable key="suppliers" rows={filteredSuppliers} columns={supplierColumns} query="" /> :
           <CatalogTable key="products" rows={productResults.rows} columns={offerColumns} query="" />}
-    </>}</main>
+  </>
+}
+
+export default function App() {
+  const { load, follows } = useUnit({ load: opened, follows: loadFollows })
+  useEffect(() => { load(); void follows().catch(() => undefined) }, [load, follows])
+
+  return <div className="workspace">
+    <aside><div className="brand"><span>G</span> Goulash</div>
+      <nav aria-label="Каталог">
+        <NavLink to="/" end>Главная</NavLink>
+        <NavLink to="/suppliers">Поставщики</NavLink>
+        <NavLink to="/products">Товары</NavLink>
+        <NavLink to="/parsing">Прогресс парсинга</NavLink>
+      </nav>
+    </aside>
+    <main><Outlet /></main>
   </div>
 }
