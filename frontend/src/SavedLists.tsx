@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { $products } from './catalog'
 import { $comparison, $lists, $listsBusy, $listsError, closeComparison, compare, deleteItem, listsOpened, saveItem, saveList } from './lists'
+import ListUpdates from './ListUpdates'
 import type { Criteria, Item, SavedList } from './lists'
 
 const defaults: Criteria = { city: 'Москва', allow_pickup: false, allow_unconfirmed: true, require_documents: false }
@@ -111,6 +112,7 @@ export default function Lists() {
         <div className="list-actions"><Button type="submit" disabled={busy}>Сохранить позицию</Button><Button type="button" variant="outline" onClick={() => setPosition(undefined)}>Отмена</Button></div>
       </form>}
     </section>}
+    {active && <ListUpdates key={active.id} list={active} />}
     <Sheet open={panel.request !== null} onOpenChange={value => { if (!value) close() }}>
       <SheetContent className="comparison-sheet">
         <SheetHeader><SheetTitle>{panelProduct?.name ?? 'Сравнение предложений'}</SheetTitle>
