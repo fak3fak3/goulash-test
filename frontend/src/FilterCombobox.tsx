@@ -26,7 +26,9 @@ export function FilterCombobox<T extends string | number>({ label, options, valu
         onChange(items)
       }}>
       <ComboboxChips ref={anchor}>
-        {value.map(item => <ComboboxChip key={item}>{format(item)}</ComboboxChip>)}
+        {value.map(item => <ComboboxChip key={item}>
+          <span className="filter-combobox-chip-label" title={format(item)}>{format(item)}</span>
+        </ComboboxChip>)}
         <ComboboxChipsInput id={id} placeholder={value.length ? 'Добавить…' : 'Все варианты'} />
         <ComboboxTrigger aria-label={`Открыть варианты: ${label}`} />
       </ComboboxChips>
