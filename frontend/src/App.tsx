@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { $error, $offers, $pending, $suppliers, opened } from './catalog'
 import type { Supplier } from './catalog'
+import Lists from './SavedLists'
 import './App.css'
 
 type OfferRow = ReturnType<typeof $offers.getState>[number] & { supplier: string }
@@ -65,21 +66,23 @@ function CatalogTable<T>({ rows, columns, query }: { rows: T[]; columns: ColumnD
 
 export default function App() {
   const { suppliers, offers, pending, error, load } = useUnit({ suppliers: $suppliers, offers: $offers, pending: $pending, error: $error, load: opened })
-  const [tab, setTab] = useState<'suppliers' | 'products'>('suppliers')
+  const [tab, setTab] = useState<'suppliers' | 'products' | 'lists'>('suppliers')
   const [query, setQuery] = useState('')
   useEffect(() => { load() }, [load])
   const names = new Map(suppliers.map(supplier => [supplier.inn, supplier.name]))
   const rows = offers.map(offer => ({ ...offer, supplier: names.get(offer.supplier_inn) || offer.supplier_inn }))
   const isSuppliers = tab === 'suppliers'
+  const isLists = tab === 'lists'
 
   return <div className="workspace">
     <aside><div className="brand"><span>G</span> Goulash</div>
       <nav aria-label="Каталог">
         <button aria-current={isSuppliers ? 'page' : undefined} onClick={() => { setTab('suppliers'); setQuery('') }}>Поставщики</button>
-        <button aria-current={!isSuppliers ? 'page' : undefined} onClick={() => { setTab('products'); setQuery('') }}>Товары</button>
+        <button aria-current={tab === 'products' ? 'page' : undefined} onClick={() => { setTab('products'); setQuery('') }}>Товары</button>
+      <button aria-current={isLists ? 'page' : undefined} onClick={() => setTab('lists')}>Мои списки</button>
       </nav>
     </aside>
-    <main>
+    <main>{isLists ? <Lists /> : <>
       <header><h1>{isSuppliers ? 'Поставщики' : 'Товары'}</h1>
         {!pending && !error && <span className="count">{isSuppliers ? `Найдено поставщиков: ${suppliers.length}` : `Предложений: ${rows.length}`}</span>}
       </header>
@@ -87,6 +90,6 @@ export default function App() {
       {pending ? <p role="status">Загружаем каталог…</p> : error ? <div role="alert" className="problem"><p>Не удалось загрузить каталог.</p><Button onClick={() => load()}>Повторить</Button></div> :
         isSuppliers ? <CatalogTable key="suppliers" rows={suppliers} columns={supplierColumns} query={query} /> :
           <CatalogTable key="products" rows={rows} columns={offerColumns} query={query} />}
-    </main>
+    </>}</main>
   </div>
 }

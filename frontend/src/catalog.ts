@@ -9,7 +9,7 @@ export type Supplier = {
   delivery_terms?: string
   source_url: string
 }
-type Offer = {
+export type Offer = {
   id: string
   supplier_inn: string
   price_kind: string
@@ -30,7 +30,7 @@ export const opened = createEvent()
 export const loadSuppliers = createEffect(() => get<Supplier[]>('suppliers'))
 export const loadProducts = createEffect(() => get<Product[]>('products'))
 export const $suppliers = createStore<Supplier[]>([]).on(loadSuppliers.doneData, (_, data) => data)
-const $products = createStore<Product[]>([]).on(loadProducts.doneData, (_, data) => data)
+export const $products = createStore<Product[]>([]).on(loadProducts.doneData, (_, data) => data)
 export const $offers = $products.map(data => data.flatMap(product =>
   product.offers.map(offer => ({ ...offer, name: product.name, pack_kg: product.pack_kg })),
 ))
