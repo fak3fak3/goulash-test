@@ -1,9 +1,8 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
-	"fmt"
-	"io"
 	"log"
 	"net/http"
 	"os"
@@ -14,23 +13,7 @@ import (
 
 func run() error {
 	client := &http.Client{Timeout: 15 * time.Second}
-	response, err := client.Get(greenmill.URL)
-	if err != nil {
-		return err
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("catalog: %s", response.Status)
-	}
-	const limit = 2 << 20
-	page, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
-	if err != nil {
-		return err
-	}
-	if len(page) > limit {
-		return fmt.Errorf("catalog exceeds 2 MiB")
-	}
-	catalog, err := greenmill.Parse(string(page))
+	catalog, err := greenmill.Fetch(context.Background(), client, greenmill.URL)
 	if err != nil {
 		return err
 	}

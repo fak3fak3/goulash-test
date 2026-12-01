@@ -75,7 +75,7 @@ func Parse(page string) (Catalog, error) {
 		return Catalog{}, fmt.Errorf("greenmill: product name, pack or price label missing")
 	}
 	offer := Offer{
-		ExternalID: "flour-premium-50kg", SourceURL: URL, ProductURL: URL + productPath,
+		ExternalID: "green-m-flour-50-from", SourceURL: URL, ProductURL: URL + productPath,
 		SupplierINN: ids[1], Name: strings.TrimSpace(html.UnescapeString(name[1])), PackKG: 50,
 	}
 	price := strings.Join(strings.Fields(html.UnescapeString(label[1])), " ")
