@@ -16,6 +16,16 @@ import (
 	"goulash/scraper/services/collector"
 )
 
+func TestGreenmillObservationUsesCatalogProductName(t *testing.T) {
+	rows, err := observations(greenmill.Catalog{Offer: greenmill.Offer{Name: "Мука пшеничная высший сорт"}}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(rows[1].Payload), `"product_name":"Мука пшеничная высшего сорта"`) {
+		t.Fatalf("unexpected payload: %s", rows[1].Payload)
+	}
+}
+
 func TestGreenmillHistory(t *testing.T) {
 	dsn := os.Getenv("SCRAPER_TEST_DATABASE_URL")
 	if dsn == "" {

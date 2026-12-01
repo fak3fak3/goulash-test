@@ -1,0 +1,83 @@
+x-database-url: &database-url 'postgres://goulash:goulash@db:5432/goulash?sslmode=disable'
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: goulash
+      POSTGRES_USER: goulash
+      POSTGRES_PASSWORD: goulash
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "goulash", "-d", "goulash"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  seed:
+    build:
+      context: ./scraper
+      target: seed
+    environment:
+      SCRAPER_DATABASE_URL: *database-url
+    volumes:
+      - ./docs/flour-catalog.csv:/data/flour-catalog.csv:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  scraper:
+    build:
+      context: ./scraper
+      target: scraper
+    environment:
+      SCRAPER_DATABASE_URL: *database-url
+      SCRAPER_INTERVAL: ${SCRAPER_INTERVAL:-24h}
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    develop:
+      watch:
+        - action: rebuild
+          path: ./scraper
+
+  api:
+    build: ./api
+    environment:
+      API_DATABASE_URL: *database-url
+      API_ADDR: 0.0.0.0:8080
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/suppliers"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    develop:
+      watch:
+        - action: rebuild
+          path: ./api
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+        restart: true
+    restart: unless-stopped
+    develop:
+      watch:
+        - action: rebuild
+          path: ./frontend
+          ignore:
+            - node_modules/
+            - dist/
+
+volumes:
+  postgres-data:

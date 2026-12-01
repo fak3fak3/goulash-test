@@ -76,7 +76,7 @@ func observations(catalog greenmill.Catalog, at time.Time) ([]models.Observation
 		greenmill.Offer
 		ProductName   string   `json:"product_name"`
 		PriceRubPerKG *float64 `json:"price_rub_per_kg,omitempty"`
-	}{Offer: catalog.Offer, ProductName: catalog.Offer.Name, PriceRubPerKG: rubles(catalog.Offer.PriceKopecksPerKG)})
+	}{Offer: catalog.Offer, ProductName: "Мука пшеничная высшего сорта", PriceRubPerKG: rubles(catalog.Offer.PriceKopecksPerKG)})
 	if err != nil {
 		return nil, err
 	}

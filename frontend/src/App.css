@@ -57,3 +57,6 @@ select { padding: 6px 10px; border: 1px solid #dfe4db; border-radius: 6px; backg
 .update-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 16px; background: #fff; border: 1px solid #dfe4db; border-radius: 9px; }
 .update-row p { margin: 4px 0; }
 .update-row a { color: #27623e; }
+
+.supplier-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 16px; }
+.supplier-filters label { display: grid; gap: 5px; max-width: 100%; font-size: 13px; }

@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { $error, $offers, $pending, $suppliers, opened } from './catalog'
 import type { Supplier } from './catalog'
 import Lists from './SavedLists'
+import { emptySelection, useSupplierFilters } from './supplierFilters'
 import './App.css'
 
 type OfferRow = ReturnType<typeof $offers.getState>[number] & { supplier: string }
@@ -72,6 +73,13 @@ export default function App() {
   const names = new Map(suppliers.map(supplier => [supplier.inn, supplier.name]))
   const rows = offers.map(offer => ({ ...offer, supplier: names.get(offer.supplier_inn) || offer.supplier_inn }))
   const isSuppliers = tab === 'suppliers'
+  const [selection, setSelection] = useState(emptySelection)
+  const filters = useSupplierFilters(isSuppliers, query, selection, setSelection)
+  const visibleSelection = filters.result?.selected ?? selection
+  const filteredSuppliers = filters.result?.suppliers ?? []
+  const pagePending = isSuppliers ? filters.pending : pending
+  const pageError = isSuppliers ? filters.error : error
+  const deliveries: Record<string, string> = { confirmed: 'Условия опубликованы', on_request: 'По запросу', unverified: 'Не подтверждена' }
   const isLists = tab === 'lists'
 
   return <div className="workspace">
@@ -84,11 +92,26 @@ export default function App() {
     </aside>
     <main>{isLists ? <Lists /> : <>
       <header><h1>{isSuppliers ? 'Поставщики' : 'Товары'}</h1>
-        {!pending && !error && <span className="count">{isSuppliers ? `Найдено поставщиков: ${suppliers.length}` : `Предложений: ${rows.length}`}</span>}
+        {!pagePending && !pageError && <span className="count">{isSuppliers ? `Найдено поставщиков: ${filteredSuppliers.length}` : `Предложений: ${rows.length}`}</span>}
       </header>
       <div className="toolbar"><Input type="search" aria-label="Поиск по каталогу" placeholder={isSuppliers ? 'Название или ИНН' : 'Товар или поставщик'} value={query} onChange={event => setQuery(event.target.value)} /></div>
-      {pending ? <p role="status">Загружаем каталог…</p> : error ? <div role="alert" className="problem"><p>Не удалось загрузить каталог.</p><Button onClick={() => load()}>Повторить</Button></div> :
-        isSuppliers ? <CatalogTable key="suppliers" rows={suppliers} columns={supplierColumns} query={query} /> :
+      {isSuppliers && filters.result && <div className="supplier-filters" aria-label="Фильтры поставщиков">
+        <label>Товар<select value={visibleSelection.product} onChange={event => setSelection({ ...visibleSelection, product: event.target.value })}>
+          <option value="">Все товары</option>
+          {[...new Set([...filters.result.facets.product, visibleSelection.product].filter(Boolean))].map(product => <option key={product} value={product}>{product}</option>)}
+        </select></label>
+        <label>Фасовка<select value={visibleSelection.pack_kg} onChange={event => setSelection({ ...visibleSelection, pack_kg: Number(event.target.value) })}>
+          <option value={0}>Любая</option>
+          {[...new Set([...filters.result.facets.pack_kg, visibleSelection.pack_kg].filter(Boolean))].map(pack => <option key={pack} value={pack}>{pack} кг</option>)}
+        </select></label>
+        <label>Доставка<select value={visibleSelection.delivery} onChange={event => setSelection({ ...visibleSelection, delivery: event.target.value })}>
+          <option value="">Любая</option>
+          {[...new Set([...filters.result.facets.delivery, visibleSelection.delivery].filter(Boolean))].map(status => <option key={status} value={status}>{deliveries[status] ?? status}</option>)}
+        </select></label>
+        <Button variant="outline" onClick={() => setSelection(emptySelection)}>Сбросить фильтры</Button>
+      </div>}
+      {pagePending ? <p role="status">Загружаем каталог…</p> : pageError ? <div role="alert" className="problem"><p>Не удалось загрузить каталог.</p><Button onClick={() => isSuppliers ? filters.retry() : load()}>Повторить</Button></div> :
+        isSuppliers ? <CatalogTable key="suppliers" rows={filteredSuppliers} columns={supplierColumns} query="" /> :
           <CatalogTable key="products" rows={rows} columns={offerColumns} query={query} />}
     </>}</main>
   </div>

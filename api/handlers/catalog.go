@@ -18,6 +18,7 @@ type Catalog interface {
 func NewCatalog(repo Catalog) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /suppliers", list(repo.Suppliers))
+	mux.HandleFunc("GET /suppliers/filter", filterSuppliers(repo))
 	mux.HandleFunc("GET /products", list(repo.Products))
 	return mux
 }
